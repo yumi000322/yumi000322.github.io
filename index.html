@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3Dプリント受付帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@500;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 2人で回す小さな工房の、手堅い受付帳
+   IDEA: プリンターのビルドプレート。方眼の上に1か月が並び、2人の色が日付に積層される
+   PICTURE: 月カレンダー。日付ごとに朱(1人目)と藍(2人目)の帯、受け渡し件数
+   COLOUR and TYPE: 方眼の白地、墨、朱 #e5482d、藍 #2b59c3 / M PLUS 1 + Zen Kaku Gothic New
+   LAYOUT: カレンダー → 空き日コピー → 受付フォーム(料金を大きく) → 進行ボード → 設定 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#141513);--panel:light-dark(#fff,#1d1f1c);--ink:light-dark(#1a1a18,#ecebe6);--sub:light-dark(#62625c,#a4a49c);--line:light-dark(#dcddd7,#33352f);--grid:light-dark(#e6e7e1,#1b1c1a);--a:#e5482d;--b:#2b59c3;--at:light-dark(#fbe1db,#4a2219);--bt:light-dark(#dde5f7,#1c2a4c);--warn:light-dark(#b3261e,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg)}
+h1,h2,.big{font-family:"M PLUS 1",system-ui,sans-serif;font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4vw,40px);text-wrap:balance}h2{font-size:22px;margin-bottom:14px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px)}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.status{font-size:13px;color:var(--sub)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2.4vw,24px);margin-bottom:22px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+label{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}
+.monthbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.monthbar .big{font-size:32px;margin-right:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--sub);margin-bottom:10px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{font-size:13px;text-align:center;color:var(--sub);padding-bottom:2px}
+.dow:first-child{color:var(--a)}.dow:last-child{color:var(--b)}
+.day{min-height:104px;border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;background:var(--panel);position:relative}
+.day.out{visibility:hidden}.day.today{outline:2px solid var(--ink);outline-offset:-2px}
+.day.s-a{background:var(--at)}.day.s-b{background:var(--bt)}
+.day.s-ab{background:linear-gradient(135deg,var(--at) 50%,var(--bt) 50%)}
+.dn{font-weight:700;font-size:15px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{min-height:30px;min-width:30px;padding:0 7px;border-radius:15px;font-size:13px;border:1.5px dashed var(--line);background:transparent;color:var(--sub)}
+.chip.on.a{background:var(--a);border:1.5px solid var(--a);color:#fff}
+.chip.on.b{background:var(--b);border:1.5px solid var(--b);color:#fff}
+.cnt{font-size:12px;margin-top:auto;font-weight:700}
+.share{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.share output{flex:1 1 320px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:15px;white-space:pre-wrap}
+.formgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 auto}.seg button.on{background:var(--ink);color:var(--bg)}
+.price{border-left:4px solid var(--a);padding-left:16px;align-self:start;position:sticky;top:14px}
+.price .big{font-size:clamp(40px,6vw,56px);white-space:nowrap}
+.price table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 16px}
+.price td{padding:4px 0;border-bottom:1px solid var(--line)}.price td:last-child{text-align:right;white-space:nowrap}
+.hint{font-size:13px;color:var(--sub)}.warn{color:var(--warn);font-weight:700}
+.board{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.col{background:var(--bg);border-radius:12px;padding:8px;min-height:120px}
+.col h3{font-size:14px;margin:2px 4px 8px;display:flex;justify-content:space-between}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;font-size:14px;border-left:4px solid var(--line)}
+.card.oa{border-left-color:var(--a)}.card.ob{border-left-color:var(--b)}.card.late{box-shadow:0 0 0 2px var(--warn)}
+.card b{font-size:15px}.card .row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card select{min-height:36px;font-size:14px;padding:4px 6px;margin-top:6px}
+.card button{min-height:36px;font-size:14px;padding:0 10px;margin-top:6px}
+.wk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.wkd{display:flex;gap:4px;flex-wrap:wrap}.wkd button{min-width:44px;padding:0}
+.wkd button.on.a{background:var(--a);color:#fff;border-color:var(--a)}.wkd button.on.b{background:var(--b);color:#fff;border-color:var(--b)}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.empty{color:var(--sub);font-size:13px;padding:6px}
+@media(max-width:800px){.formgrid,.wk{grid-template-columns:minmax(0,1fr)}.price{position:static}.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.cal{gap:3px}.day{min-height:84px;padding:4px}.chip{min-width:26px;min-height:26px;padding:0 4px;font-size:12px}.fields{grid-template-columns:minmax(0,1fr)}.monthbar .big{font-size:26px}}
+@media(prefers-reduced-motion:no-preference){.day{transition:background .25s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>3Dプリント受付帳</h1><div class="status" id="status">読み込み中…</div></div></header>
+
+<section class="panel" aria-label="通学日カレンダー">
+  <div class="monthbar"><button id="prev" aria-label="前の月">←</button><span class="big" id="mtitle"></span><button id="todayBtn">今月</button><button id="next" aria-label="次の月">→</button></div>
+  <div class="legend" id="legend"></div>
+  <div class="cal" id="cal"></div>
+  <p class="hint">名前のボタンを押すと、その日だけ「行く・行かない」を切り替えられます。毎週の曜日は下の設定で決めます。</p>
+</section>
+
+<section class="panel">
+  <h2>今月の受け渡し日（SNS・DM用）</h2>
+  <div class="share"><output id="shareText"></output><button id="copyBtn">コピー</button></div>
+</section>
+
+<section class="panel" id="formPanel">
+  <h2 id="formTitle">新しい注文を受け付ける</h2>
+  <form id="form" class="formgrid" autocomplete="off">
+    <div class="fields">
+      <div><label for="f-name">依頼者</label><input id="f-name" required></div>
+      <div><label for="f-contact">連絡先（Xのアカウント、LINEなど）</label><input id="f-contact"></div>
+      <div class="full"><label for="f-item">作るもの・データ</label><input id="f-item" placeholder="例：課題用の模型パーツ（STLはドライブで受け取り）"></div>
+      <div><label for="f-g">重さ（g・スライサーの値）</label><input id="f-g" type="number" min="0" step="1" inputmode="numeric" value="0"></div>
+      <div><label for="f-h">造形時間（時間）</label><input id="f-h" type="number" min="0" step="0.5" inputmode="decimal" value="0"></div>
+      <div class="full"><label>受け渡し方法</label><div class="seg" id="f-method"></div></div>
+      <div><label for="f-date">受け渡し日</label><select id="f-date"></select><input id="f-date2" type="date" hidden></div>
+      <div><label for="f-owner">担当</label><select id="f-owner"></select></div>
+      <div class="full"><label for="f-note">メモ</label><textarea id="f-note" rows="2"></textarea></div>
+    </div>
+    <div class="price">
+      <div class="hint">見積もり金額</div>
+      <div class="big" id="total">0円</div>
+      <table id="breakdown"></table>
+      <div class="seg"><button type="submit" class="pri" id="saveBtn">受付する</button><button type="button" id="cancelBtn" hidden>やめる</button><button type="button" id="delBtn" hidden>削除</button></div>
+      <p class="hint" id="delNote"></p>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>進行ボード</h2>
+  <div class="board" id="board"></div>
+  <p class="hint">赤枠：受け渡し日まで2日以内でまだ完成していない注文、またはその日に大学へ行く人がいない注文です。</p>
+</section>
+
+<details class="panel" id="settings">
+  <summary><b>設定（名前・毎週大学に行く曜日・料金）</b></summary>
+  <div class="wk" id="weekly" style="margin-top:14px"></div>
+  <div class="pgrid" id="prices"></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="heavyPickup" style="width:22px;min-height:22px"> 100g以上の加算を「取りに来る」場合にもかける</label>
+</details>
+</div>
+
+<script>
+{
+const DOW=['日','月','火','水','木','金','土'];
+const STAT=['受付','見積もり済み','造形中','完成','受け渡し済み'];
+const METH={deliver:'芸大で受け渡し',pickup:'取りに来る',rush:'急ぎ'};
+const PL={deliver:'芸大受け渡し料',pickup:'取りに来る場合',rush:'急ぎ',heavy:'100g以上の加算',heavyAt:'加算が始まる重さ(g)',perG:'1gあたり',perH:'1時間あたり'};
+const DEF={names:['もね','ゆみ'],weekly:{a:[],b:[]},price:{deliver:700,pickup:350,rush:1400,heavy:500,heavyAt:100,perG:5,perH:100,heavyOnPickup:false}};
+let cfg=structuredClone(DEF),months={},orders=[],db=null,cur=new Date(),editId=null,method='deliver';
+cur=new Date(cur.getFullYear(),cur.getMonth(),1);
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
+const pad=n=>String(n).padStart(2,'0');
+const ymOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
+const ymd=d=>ymOf(d)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const nm=k=>cfg.names[k==='a'?0:1]||(k==='a'?'1人目':'2人目');
+const label=s=>{const d=parse(s);return (d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+')'};
+const merge=c=>{const o=structuredClone(DEF);if(!c)return o;if(Array.isArray(c.names))o.names=c.names.map(String);if(c.weekly)for(const k of['a','b'])if(Array.isArray(c.weekly[k]))o.weekly[k]=c.weekly[k].map(Number);if(c.price)for(const k in o.price)if(k in c.price)o.price[k]=k==='heavyOnPickup'?!!c.price[k]:Number(c.price[k])||0;return o};
+
+function avail(k,d){const o=months[ymOf(d)]?.[k]?.[d.getDate()];return o!==undefined?!!o:cfg.weekly[k].includes(d.getDay())}
+function who(d){return['a','b'].filter(k=>avail(k,d))}
+function calc(o){const P=cfg.price,g=Number(o.grams)||0,h=Number(o.hours)||0,m=o.method||'deliver';
+  const base=P[m]??P.deliver,heavy=g>=P.heavyAt&&(m!=='pickup'||P.heavyOnPickup)?P.heavy:0;
+  const rows=[[METH[m]+'料',base]];if(heavy)rows.push([P.heavyAt+'g以上の加算',heavy]);rows.push([g+'g × '+P.perG+'円',g*P.perG],[h+'時間 × '+P.perH+'円',h*P.perH]);
+  return{rows,total:rows.reduce((s,r)=>s+r[1],0)}}
+
+/* ---------- storage ---------- */
+let q=Promise.resolve();const queue=f=>q=q.then(f).catch(e=>{setStatus('保存できませんでした（'+(e?.code||'error')+'）',true)});
+function setStatus(t,bad){const s=$('#status');s.textContent=t;s.className='status'+(bad?' warn':'')}
+function local(){try{const j=JSON.parse(localStorage.getItem('pdesk')||'{}');cfg=merge(j.cfg);months=j.months||{};orders=j.orders||[]}catch(e){}}
+function saveLocal(){try{localStorage.setItem('pdesk',JSON.stringify({cfg,months,orders}))}catch(e){}}
+function saveCfg(){if(db)queue(()=>db.doc('config/main').set(structuredClone(cfg)));else saveLocal();render()}
+function saveMonth(ym){const body=structuredClone(months[ym]||{a:{},b:{}});if(db)queue(()=>db.doc('overrides/'+ym).set(body));else saveLocal();render()}
+function saveOrder(o){if(db)queue(()=>db.collection('orders').doc(o.id).set(o));else{const i=orders.findIndex(x=>x.id===o.id);i<0?orders.push(o):orders[i]=o;saveLocal()}render()}
+function delOrder(id){if(db)queue(()=>db.collection('orders').doc(id).delete());else{orders=orders.filter(o=>o.id!==id);saveLocal()}render()}
+
+/* ---------- calendar ---------- */
+function renderCal(){
+  $('#mtitle').textContent=cur.getFullYear()+'年'+(cur.getMonth()+1)+'月';
+  $('#legend').innerHTML=`<span><i class="sw" style="background:var(--at);border:1px solid var(--a)"></i>${esc(nm('a'))}だけ</span><span><i class="sw" style="background:var(--bt);border:1px solid var(--b)"></i>${esc(nm('b'))}だけ</span><span><i class="sw" style="background:linear-gradient(135deg,var(--at) 50%,var(--bt) 50%)"></i>2人とも</span><span><i class="sw" style="border:1px solid var(--line)"></i>どちらもいない</span>`;
+  const y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),t=ymd(new Date());
+  let h=DOW.map(d=>`<div class="dow">${d}</div>`).join('');
+  for(let i=0;i<first;i++)h+='<div class="day out"></div>';
+  for(let d=1;d<=n;d++){const dt=new Date(y,m,d),s=ymd(dt),w=who(dt),cls=w.length===2?'s-ab':w.length?'s-'+w[0]:'';
+    const c=orders.filter(o=>o.date===s&&o.status!==STAT[4]).length;
+    h+=`<div class="day ${cls}${s===t?' today':''}"><span class="dn">${d}</span><div class="chips">${['a','b'].map(k=>`<button class="chip ${k}${avail(k,dt)?' on':''}" data-d="${d}" data-k="${k}" aria-pressed="${avail(k,dt)}" aria-label="${d}日 ${esc(nm(k))}">${esc(nm(k).slice(0,2))}</button>`).join('')}</div>${c?`<span class="cnt">受け渡し ${c}件</span>`:''}</div>`}
+  $('#cal').innerHTML=h;
+  const days=[];for(let d=1;d<=n;d++){const dt=new Date(y,m,d);if(who(dt).length&&ymd(dt)>=t)days.push(d+'('+DOW[dt.getDay()]+')')}
+  $('#shareText').textContent=days.length?`${m+1}月の芸大での受け渡し日\n${days.join('・')}\n※ほかの日は取りに来てもらう形になります`:`${m+1}月はまだ受け渡しできる日が登録されていません。`;
+}
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+  const d=+b.dataset.d,k=b.dataset.k,ym=ymOf(cur),dt=new Date(cur.getFullYear(),cur.getMonth(),d);
+  const now=avail(k,dt),def=cfg.weekly[k].includes(dt.getDay());months[ym]=structuredClone(months[ym]||{a:{},b:{}});months[ym][k]=months[ym][k]||{};
+  if(!now===def)delete months[ym][k][d];else months[ym][k][d]=!now;saveMonth(ym)});
+$('#prev').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);render()};
+$('#next').onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);render()};
+$('#todayBtn').onclick=()=>{const t=new Date();cur=new Date(t.getFullYear(),t.getMonth(),1);render()};
+$('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('#shareText').textContent);$('#copyBtn').textContent='コピーしました'}catch(e){$('#copyBtn').textContent='選択してコピーしてください'}setTimeout(()=>$('#copyBtn').textContent='コピー',1800)};
+
+/* ---------- form ---------- */
+function dateOptions(keep){const t=new Date();t.setHours(0,0,0,0);let h='<option value="">日付を選ぶ</option>',found=false;
+  for(let i=0;i<75;i++){const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+i),w=who(d);if(!w.length)continue;const s=ymd(d);if(s===keep)found=true;
+    h+=`<option value="${s}">${label(s)}　${w.map(nm).map(esc).join('・')}</option>`}
+  if(keep&&!found)h+=`<option value="${esc(keep)}">${esc(label(keep))}（大学に行く人なし）</option>`;
+  $('#f-date').innerHTML=h;$('#f-date').value=keep||''}
+function setMethod(m,keepDate){method=m;$('#f-method').innerHTML=Object.entries(METH).map(([k,v])=>`<button type="button" data-m="${k}" class="${k===m?'on':''}" aria-pressed="${k===m}">${v}</button>`).join('');
+  const pick=m==='pickup';$('#f-date').hidden=pick;$('#f-date2').hidden=!pick;
+  if(pick)$('#f-date2').value=keepDate||'';else dateOptions(keepDate);updPrice()}
+$('#f-method').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMethod(b.dataset.m,curDate())});
+const curDate=()=>method==='pickup'?$('#f-date2').value:$('#f-date').value;
+function updPrice(){const c=calc({grams:$('#f-g').value,hours:$('#f-h').value,method});$('#total').textContent=yen(c.total);
+  $('#breakdown').innerHTML=c.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${yen(r[1])}</td></tr>`).join('')}
+$('#f-g').oninput=$('#f-h').oninput=updPrice;
+$('#f-date').onchange=()=>{const s=$('#f-date').value;if(!s)return;const w=who(parse(s));if(w.length===1)$('#f-owner').value=w[0]};
+function ownerOpts(){const v=$('#f-owner').value||'a';$('#f-owner').innerHTML=['a','b'].map(k=>`<option value="${k}">${esc(nm(k))}</option>`).join('');$('#f-owner').value=v}
+function resetForm(){editId=null;$('#form').reset();$('#f-g').value=0;$('#f-h').value=0;$('#formTitle').textContent='新しい注文を受け付ける';$('#saveBtn').textContent='受付する';$('#cancelBtn').hidden=$('#delBtn').hidden=true;$('#delNote').textContent='';setMethod('deliver','')}
+function editOrder(id){const o=orders.find(x=>x.id===id);if(!o)return;editId=id;
+  $('#f-name').value=o.name||'';$('#f-contact').value=o.contact||'';$('#f-item').value=o.item||'';$('#f-g').value=o.grams||0;$('#f-h').value=o.hours||0;$('#f-note').value=o.note||'';$('#f-owner').value=o.owner||'a';
+  setMethod(o.method||'deliver',o.date||'');$('#formTitle').textContent=(o.name||'注文')+' さんの注文を編集';$('#saveBtn').textContent='保存する';$('#cancelBtn').hidden=$('#delBtn').hidden=false;$('#delBtn').textContent='削除';
+  $('#formPanel').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#cancelBtn').onclick=resetForm;
+$('#delBtn').onclick=()=>{if($('#delBtn').dataset.sure!=='1'){$('#delBtn').dataset.sure='1';$('#delBtn').textContent='もう一度押すと削除';return}
+  $('#delBtn').dataset.sure='';delOrder(editId);resetForm()};
+$('#form').addEventListener('submit',e=>{e.preventDefault();const old=orders.find(x=>x.id===editId);
+  const o={id:editId||('o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name:$('#f-name').value.trim(),contact:$('#f-contact').value.trim(),item:$('#f-item').value.trim(),
+    grams:Number($('#f-g').value)||0,hours:Number($('#f-h').value)||0,method,date:curDate(),owner:$('#f-owner').value,note:$('#f-note').value.trim(),status:old?.status||STAT[0],created:old?.created||Date.now()};
+  o.total=calc(o).total;saveOrder(o);resetForm()});
+
+/* ---------- board ---------- */
+function renderBoard(){const t=new Date();t.setHours(0,0,0,0);
+  $('#board').innerHTML=STAT.map((st,si)=>{const list=orders.filter(o=>(o.status||STAT[0])===st).sort((x,y)=>(x.date||'9').localeCompare(y.date||'9'));
+    return `<div class="col"><h3><span>${st}</span><span>${list.length}</span></h3>${list.length?list.map(o=>{
+      const d=o.date?parse(o.date):null,days=d?Math.round((d-t)/864e5):null,nobody=d&&o.method!=='pickup'&&!who(d).length,late=si<3&&days!==null&&days<=2||si<4&&nobody;
+      return `<div class="card o${o.owner==='b'?'b':'a'}${late?' late':''}"><div class="row"><b>${esc(o.name||'名前なし')}</b><span>${yen(calc(o).total)}</span></div>
+      <div>${esc(o.item||'')}</div><div class="hint">${o.date?esc(label(o.date)):'日付未定'}・${esc(METH[o.method]||'')}・担当 ${esc(nm(o.owner==='b'?'b':'a'))}${nobody?'<br><span class="warn">この日は大学に行く人がいません</span>':''}${days!==null&&days<0&&si<4?'<br><span class="warn">受け渡し日を過ぎています</span>':''}</div>
+      <select data-id="${esc(o.id)}" aria-label="状態">${STAT.map(s=>`<option${s===st?' selected':''}>${s}</option>`).join('')}</select><button data-edit="${esc(o.id)}">編集</button></div>`}).join(''):'<div class="empty">なし</div>'}</div>`}).join('')}
+$('#board').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;const o=orders.find(x=>x.id===s.dataset.id);if(o)saveOrder({...o,status:s.value})});
+$('#board').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)editOrder(b.dataset.edit)});
+
+/* ---------- settings ---------- */
+function renderSettings(){if(document.activeElement?.closest('#settings input'))return;
+  $('#weekly').innerHTML=['a','b'].map((k,i)=>`<div><label for="n-${k}">${i+1}人目の名前</label><input id="n-${k}" data-n="${i}" value="${esc(cfg.names[i]||'')}">
+    <label style="margin-top:8px">毎週大学に行く曜日</label><div class="wkd">${DOW.map((d,j)=>`<button type="button" class="${k}${cfg.weekly[k].includes(j)?' on':''}" data-k="${k}" data-w="${j}" aria-pressed="${cfg.weekly[k].includes(j)}">${d}</button>`).join('')}</div></div>`).join('');
+  $('#prices').innerHTML=Object.keys(PL).map(k=>`<div><label for="p-${k}">${PL[k]}</label><input id="p-${k}" data-p="${k}" type="number" min="0" inputmode="numeric" value="${cfg.price[k]}"></div>`).join('');
+  $('#heavyPickup').checked=!!cfg.price.heavyOnPickup}
+$('#weekly').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const k=b.dataset.k,w=+b.dataset.w,a=cfg.weekly[k];
+  cfg.weekly[k]=a.includes(w)?a.filter(x=>x!==w):[...a,w].sort();saveCfg();renderSettings()});
+$('#settings').addEventListener('change',e=>{const t=e.target;if(t.dataset.n!==undefined)cfg.names[+t.dataset.n]=t.value.trim();else if(t.dataset.p)cfg.price[t.dataset.p]=Number(t.value)||0;else if(t.id==='heavyPickup')cfg.price.heavyOnPickup=t.checked;else return;saveCfg()});
+
+function render(){renderCal();ownerOpts();if(method!=='pickup')dateOptions($('#f-date').value);updPrice();renderBoard();renderSettings()}
+
+/* ---------- boot ---------- */
+local();resetForm();render();
+(async()=>{try{db=await window.claude?.use?.('db')}catch(e){db=null}
+  if(!db){setStatus('この端末のブラウザにだけ保存しています（2人で共有されません）');return}
+  setStatus('同期中…');let got=0;const timer=setTimeout(()=>setStatus('共有データにまだつながりません。少し待ってください',true),10000);
+  const ok=s=>{if(!s.metadata?.fromCache&&++got>=3){clearTimeout(timer);setStatus('2人で共有中・変更はすぐ反映されます')}};
+  const fail=e=>{clearTimeout(timer);setStatus('共有データを読めませんでした（'+(e?.code||'error')+'）',true)};
+  db.doc('config/main').onSnapshot(s=>{cfg=merge(s.exists?s.data():null);ok(s);render()},fail);
+  db.collection('overrides').onSnapshot(s=>{const m={};for(const d of s.docs){const v=d.data()||{};m[d.id]={a:{...(v.a||{})},b:{...(v.b||{})}}}months=m;ok(s);render()},fail);
+  db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>({...d.data(),id:d.id}));ok(s);render()},fail);
+})();
+}
+</script>
+</body>
+</html>
